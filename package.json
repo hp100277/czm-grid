@@ -1,0 +1,46 @@
+{
+  "name": "czm-grid",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "lint": "run-s lint:*",
+    "lint:oxlint": "oxlint . --fix",
+    "lint:eslint": "eslint . --fix --cache",
+    "format": "oxfmt src/"
+  },
+  "dependencies": {
+    "@vueuse/motion": "^3.0.3",
+    "cesium": "1.102",
+    "dayjs": "^1.11.20",
+    "echarts": "^6.0.0",
+    "element-plus": "^2.13.6",
+    "ky": "^2.0.0",
+    "lodash-es": "^4.18.1",
+    "vue": "^3.5.31",
+    "vue-echarts": "^8.0.1"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@vitejs/plugin-vue": "^6.0.5",
+    "eslint": "^10.1.0",
+    "eslint-config-prettier": "^10.1.8",
+    "eslint-plugin-oxlint": "~1.57.0",
+    "eslint-plugin-vue": "~10.8.0",
+    "globals": "^17.4.0",
+    "npm-run-all2": "^8.0.4",
+    "oxfmt": "^0.42.0",
+    "oxlint": "~1.57.0",
+    "sass": "^1.99.0",
+    "unplugin-element-plus": "^0.11.2",
+    "vite": "^8.0.3",
+    "vite-plugin-cesium": "^1.2.23",
+    "vite-plugin-vue-devtools": "^8.1.1"
+  },
+  "engines": {
+    "node": "^20.19.0 || >=22.12.0"
+  }
+}

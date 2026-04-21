@@ -1,0 +1,185 @@
+import { GeographicTilingScheme, Event } from "cesium";
+import { getGridLevelStep } from "./beidou-grid-2d";
+
+function BeidouGridImageryProvider(options = {}) {
+  this._gridLevel = options.gridLevel;
+  this._minZoom = options.minZoom;
+  this._tileSize = options.tileSize ?? 256;
+  this._debug = options.debug ?? false;
+  this._lineColor = options.lineColor ?? "rgba(255,120,0,0.7)";
+  this._lineWidth = options.lineWidth ?? 1;
+  this._lineDash = options.lineDash;
+  this._onRequestImage = options.onRequestImage;
+
+  this._tilingScheme = new GeographicTilingScheme({
+    ellipsoid: options.ellipsoid,
+    rectangle: options.rectangle,
+  });
+  this._errorEvent = new Event();
+  this._ready = true;
+}
+
+Object.defineProperties(BeidouGridImageryProvider.prototype, {
+  ready: {
+    get: function () {
+      return this._ready;
+    },
+  },
+
+  tileWidth: {
+    get: function () {
+      return this._tileSize;
+    },
+  },
+
+  tileHeight: {
+    get: function () {
+      return this._tileSize;
+    },
+  },
+
+  maximumLevel: {
+    get: function () {
+      return undefined;
+    },
+  },
+
+  minimumLevel: {
+    get: function () {
+      return undefined;
+    },
+  },
+
+  tilingScheme: {
+    get: function () {
+      return this._tilingScheme;
+    },
+  },
+
+  rectangle: {
+    get: function () {
+      return this._tilingScheme.rectangle;
+    },
+  },
+
+  tileDiscardPolicy: {
+    get: function () {
+      return undefined;
+    },
+  },
+
+  errorEvent: {
+    get: function () {
+      return this._errorEvent;
+    },
+  },
+
+  credit: {
+    get: function () {
+      return undefined;
+    },
+  },
+
+  hasAlphaChannel: {
+    get: function () {
+      return true;
+    },
+  },
+
+  gridLevel: {
+    get: function () {
+      return this._gridLevel;
+    },
+    set: function (val) {
+      this._gridLevel = val;
+    },
+  },
+});
+
+BeidouGridImageryProvider.prototype.requestImage = function (x, y, zoom) {
+  const grids = [];
+
+  const rect = this._tilingScheme.tileXYToRectangle(x, y, zoom);
+  const [stepLon, stepLat] = getGridLevelStep(this._gridLevel);
+  const {
+    west: minLng,
+    south: minLat,
+    east: maxLng,
+    north: maxLat,
+  } = this._tilingScheme.rectangleToNativeRectangle(rect);
+
+  const minCol = Math.floor(minLng / stepLon) - 1;
+  const maxCol = Math.floor(maxLng / stepLon) + 1;
+
+  const minRow = Math.floor(minLat / stepLat) - 1;
+  const maxRow = Math.floor(maxLat / stepLat) + 1;
+
+  // 强制刷新网格时，不需要刷新等级太低的瓦片
+  const n = (maxCol - minCol) * (maxRow - minRow);
+
+  // console.log(x, y, zoom, maxCol - minCol, maxRow - minRow, n, this._gridLevel);
+
+  if (n < 10000) {
+    for (let col = minCol; col <= maxCol; col++) {
+      for (let row = minRow; row <= maxRow; row++) {
+        const west = col * stepLon;
+        const east = west + stepLon;
+
+        const south = row * stepLat;
+        const north = south + stepLat;
+
+        const xWest = ((west - minLng) / (maxLng - minLng)) * this._tileSize;
+        const xEast = ((east - minLng) / (maxLng - minLng)) * this._tileSize;
+
+        const yNorth = ((maxLat - north) / (maxLat - minLat)) * this._tileSize;
+        const ySouth = ((maxLat - south) / (maxLat - minLat)) * this._tileSize;
+
+        const grid = {
+          x: xWest,
+          y: yNorth,
+          w: xEast - xWest,
+          h: ySouth - yNorth,
+        };
+
+        grids.push(grid);
+      }
+    }
+  }
+
+  const canvas = this._drawGrid(grids, { zoom, level: this._gridLevel, x, y });
+  return Promise.resolve(canvas);
+};
+
+BeidouGridImageryProvider.prototype._drawGrid = function (grids, args) {
+  const canvas = document.createElement("canvas");
+  canvas.width = this._tileSize;
+  canvas.height = this._tileSize;
+  const ctx = canvas.getContext("2d");
+  ctx.strokeStyle = this._lineColor;
+  ctx.lineWidth = this._lineWidth;
+
+  if (this._lineDash) ctx.setLineDash(this._lineDash);
+
+  for (const g of grids) {
+    const { x, y, w, h } = g;
+    ctx.strokeRect(x, y, w, h);
+  }
+
+  if (this._debug) {
+    const { level, zoom, x, y } = args;
+    ctx.strokeStyle = "white";
+    ctx.strokeRect(0, 0, this._tileSize, this._tileSize);
+    ctx.textAlign = "center";
+    ctx.font = "24px sans-serif";
+    const lineHeight = 30;
+    ctx.fillStyle = "white";
+    const half = this._tileSize / 2;
+    ctx.fillText(`level:${zoom} - ${level}`, half, half - lineHeight);
+    ctx.fillText(`x: ${x}`, half, half);
+    ctx.fillText(`y: ${y}`, half, half + lineHeight);
+  }
+
+  return canvas;
+};
+
+export default BeidouGridImageryProvider;
